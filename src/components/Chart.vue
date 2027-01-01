@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import Icon from './Icon.vue'
 
 export interface Series {
@@ -156,6 +156,23 @@ function onMove(e: PointerEvent) {
   hoverIdx.value = nearest
 }
 
+function onDown(e: PointerEvent) {
+  onMove(e)
+}
+
+function onLeave(e: PointerEvent) {
+  if (e.pointerType === 'mouse') hoverIdx.value = null
+}
+
+function onDocDown(e: PointerEvent) {
+  if (hoverIdx.value !== null && box.value && !box.value.contains(e.target as Node)) {
+    hoverIdx.value = null
+  }
+}
+
+onMounted(() => document.addEventListener('pointerdown', onDocDown))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocDown))
+
 function timeLabel(value: number) {
   const t = new Date(value)
   const times = sampled.value.times
@@ -213,7 +230,7 @@ const emptyMessage = computed(() => {
       <div class="y-axis" :aria-label="`${title} Y 轴刻度`">
         <span v-for="(tick, i) in leftTicks" :key="i">{{ tick }}</span>
       </div>
-      <div ref="box" class="plot" @pointermove="onMove" @pointerleave="hoverIdx = null">
+      <div ref="box" class="plot" @pointerdown="onDown" @pointermove="onMove" @pointerleave="onLeave">
         <svg class="plot-svg" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient v-for="p in paths" :id="p.id" :key="p.id" x1="0" y1="0" x2="0" y2="1">
@@ -231,7 +248,7 @@ const emptyMessage = computed(() => {
         <div v-if="!times.length" class="chart-empty" role="status">{{ emptyMessage }}</div>
         <template v-if="tip">
           <div class="cursor" :style="{ left: `${tip.left}%` }" />
-          <div class="tip" :style="{ '--tip-x': `${tip.left}%` }">
+          <div class="tip" :class="{ flip: tip.left > 55 }" :style="{ '--tip-x': `${tip.left}%` }">
             <div class="tip-t">{{ tip.time }}</div>
             <div v-for="r in tip.rows" :key="r.name"><i :style="{ background: r.color }" />{{ r.name }} {{ r.v }}</div>
           </div>
@@ -407,9 +424,10 @@ const emptyMessage = computed(() => {
 .tip {
   position: absolute;
   top: 8px;
-  left: clamp(6px, calc(var(--tip-x) + 10px), max(6px, calc(100% - 186px)));
-  width: 180px;
-  max-width: calc(100% - 12px);
+  left: clamp(6px, calc(var(--tip-x) + 10px), max(6px, calc(100% - 176px)));
+  width: max-content;
+  min-width: 136px;
+  max-width: min(190px, calc(100% - 12px));
   padding: 5px 9px;
   background: var(--paper);
   border: 2px solid var(--ink);
@@ -417,12 +435,55 @@ const emptyMessage = computed(() => {
   font-size: 12px;
   overflow-wrap: anywhere;
   pointer-events: none;
+  z-index: 3;
   font-family: Fredoka, 'Microsoft YaHei UI', sans-serif;
+}
+.tip.flip {
+  left: auto;
+  right: clamp(6px, calc(100% - var(--tip-x) + 10px), max(6px, calc(100% - 176px)));
 }
 .tip-t {
   font-weight: 700;
 }
 .tip i {
   margin-right: 5px;
+}
+@media (max-width: 560px) {
+  .chart {
+    padding: 10px 10px 8px;
+    border-width: 2.5px;
+    border-radius: 16px;
+  }
+  .chart-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    min-height: 0;
+    margin-bottom: 8px;
+  }
+  .chart-legend {
+    justify-content: flex-start;
+    gap: 3px 10px;
+    font-size: 12px;
+  }
+  .chart-axes {
+    column-gap: 5px;
+    grid-template-rows: minmax(118px, 1fr) auto;
+  }
+  .y-axis {
+    min-height: 118px;
+    font-size: 9.5px;
+  }
+  .plot {
+    min-height: 118px;
+  }
+  .time-axis {
+    font-size: 10px;
+  }
+  .tip {
+    min-width: 118px;
+    max-width: calc(100% - 12px);
+    padding: 4px 7px;
+    font-size: 11px;
+  }
 }
 </style>

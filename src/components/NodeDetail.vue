@@ -19,6 +19,8 @@ const RANGES = [
   { h: 24, label: '24 小时' },
 ]
 const hours = ref(0)
+const mobileTab = ref<'charts' | 'info'>(props.status?.online === false ? 'info' : 'charts')
+const bodyEl = ref<HTMLDivElement>()
 const records = ref<LoadRecord[]>([])
 const liveRecords = ref<LoadRecord[]>([])
 const LIVE_WINDOW = 10 * 60000
@@ -30,7 +32,8 @@ let timer = 0
 let liveTimer = 0
 let revealTimer = 0
 let requestId = 0
-let previousOverflow = ''
+let previousBodyOverflow = ''
+let previousHtmlOverflow = ''
 
 function appendLive(incoming: LoadRecord[]) {
   const cutoff = Date.now() - LIVE_WINDOW
@@ -47,7 +50,10 @@ function appendLive(incoming: LoadRecord[]) {
 watch(
   [() => props.node.uuid, () => props.status],
   ([uuid, status], previous) => {
-    if (uuid !== previous?.[0]) liveRecords.value = []
+    if (uuid !== previous?.[0]) {
+      liveRecords.value = []
+      mobileTab.value = status?.online === false ? 'info' : 'charts'
+    }
     if (status) appendLive([status])
   },
   { immediate: true },
@@ -80,6 +86,10 @@ async function load(reset = false) {
   }
 }
 
+watch(mobileTab, () => {
+  if (bodyEl.value) bodyEl.value.scrollTop = 0
+})
+
 watch(
   () => [props.node.uuid, hours.value],
   () => load(true),
@@ -94,8 +104,10 @@ onMounted(() => {
     if (first && Date.parse(first.time) < Date.now() - LIVE_WINDOW) appendLive([])
   }, 1000)
   document.addEventListener('keydown', onKey)
-  previousOverflow = document.body.style.overflow
+  previousBodyOverflow = document.body.style.overflow
+  previousHtmlOverflow = document.documentElement.style.overflow
   document.body.style.overflow = 'hidden'
+  document.documentElement.style.overflow = 'hidden'
 })
 onBeforeUnmount(() => {
   requestId++
@@ -103,7 +115,8 @@ onBeforeUnmount(() => {
   clearInterval(liveTimer)
   clearTimeout(revealTimer)
   document.removeEventListener('keydown', onKey)
-  document.body.style.overflow = previousOverflow
+  document.body.style.overflow = previousBodyOverflow
+  document.documentElement.style.overflow = previousHtmlOverflow
 })
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') emit('close')
@@ -216,20 +229,43 @@ const info = computed(() => {
         <button class="close" type="button" aria-label="关闭" @click="emit('close')"><Icon name="close" size="22px" /></button>
       </header>
 
-      <div class="body">
+      <nav class="mobile-tabs" role="tablist" aria-label="详情视图切换">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="mobileTab === 'charts'"
+          :class="{ active: mobileTab === 'charts' }"
+          @click="mobileTab = 'charts'"
+        >
+          <Icon name="sonar" size="16px" />观测图表
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="mobileTab === 'info'"
+          :class="{ active: mobileTab === 'info' }"
+          @click="mobileTab = 'info'"
+        >
+          <Icon name="list" size="16px" />节点详情
+        </button>
+      </nav>
+
+      <div ref="bodyEl" class="body" :class="`mobile-${mobileTab}`">
         <aside class="side">
-          <div class="treasure" :class="{ sunk: !s?.online }">
-            <template v-if="s?.online">
-              <img v-if="!opened" key="peek" :src="peek" alt="" class="chest peek" />
-              <img v-else key="cheer" :src="cheer" alt="" class="chest cheer" />
-              <span v-if="opened" class="chest-tag">打捞成功！</span>
-            </template>
-            <template v-else>
-              <Sprite name="sink" :height="104" :speed="0.9" class="chest-sink" />
-              <span class="chest-tag sad">还在海底……</span>
-            </template>
+          <div class="side-hero">
+            <div class="treasure" :class="{ sunk: !s?.online }">
+              <template v-if="s?.online">
+                <img v-if="!opened" key="peek" :src="peek" alt="" class="chest peek" />
+                <img v-else key="cheer" :src="cheer" alt="" class="chest cheer" />
+                <span v-if="opened" class="chest-tag">打捞成功！</span>
+              </template>
+              <template v-else>
+                <Sprite name="sink" :height="104" :speed="0.9" class="chest-sink" />
+                <span class="chest-tag sad">还在海底……</span>
+              </template>
+            </div>
+            <p class="say">{{ line }}</p>
           </div>
-          <p class="say">{{ line }}</p>
           <dl class="info">
             <template v-for="r in info" :key="r.k">
               <dt><Icon :name="r.icon" size="15px" />{{ r.k }}</dt>
@@ -386,6 +422,12 @@ const info = computed(() => {
   transform: translateY(2px);
   box-shadow: 0 1px 0 var(--ink);
 }
+.mobile-tabs {
+  display: none;
+}
+.side-hero {
+  display: contents;
+}
 .body {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
@@ -395,6 +437,7 @@ const info = computed(() => {
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .side,
 .main {
@@ -617,46 +660,148 @@ const info = computed(() => {
 }
 @media (max-width: 620px) {
   .backdrop {
-    padding: 8px;
+    padding: 0;
+    align-items: end;
+    overflow: hidden;
   }
   .panel {
-    max-height: calc(100vh - 16px);
-    max-height: calc(100dvh - 16px);
-    border-radius: 20px;
+    width: 100%;
+    max-height: 92vh;
+    max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 8px));
+    border-radius: 22px 22px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    box-shadow: 0 -6px 24px rgba(10, 22, 48, 0.28);
   }
   .collar {
     gap: 8px;
-    padding: 12px 12px 20px;
+    padding: 12px 14px 18px;
   }
   .title h2 {
-    font-size: 18px;
+    font-size: 17px;
   }
   .flag {
     font-size: 24px;
   }
   .badge {
     padding-inline: 8px;
-    font-size: 12px;
+    font-size: 11.5px;
   }
   .close {
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
+  }
+  .mobile-tabs {
+    flex: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px 12px 8px;
+    background: var(--paper-2);
+    border-bottom: 2px solid var(--line);
+  }
+  .mobile-tabs button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 6px 12px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+    background: var(--paper);
+    border: 2.5px solid var(--ink);
+    border-radius: 12px;
+    box-shadow: 0 3px 0 var(--ink);
+    cursor: pointer;
+  }
+  .mobile-tabs button.active {
+    background: var(--ribbon);
+    color: #fff;
+  }
+  .mobile-tabs button:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--ink);
   }
   .body {
-    gap: 20px;
-    padding: 14px 12px;
+    gap: 12px;
+    padding: 12px 12px calc(20px + env(safe-area-inset-bottom, 0px));
+    scrollbar-gutter: auto;
   }
   .side {
     display: block;
   }
-  .say {
-    margin: 14px 0;
+  .body.mobile-charts .info,
+  .body.mobile-charts .remark {
+    display: none;
   }
-  .remark {
+  .body.mobile-charts .side-hero {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .body.mobile-charts .treasure {
+    width: 112px;
+    flex: none;
+    border-width: 2.5px;
+    border-radius: 12px;
+    box-shadow: 0 3px 0 var(--ink);
+  }
+  .body.mobile-charts .chest-tag {
+    right: 4px;
+    bottom: 3px;
+    padding: 0 6px;
+    font-size: 10px;
+    border-width: 1.5px;
+  }
+  .body.mobile-charts .chest-sink {
+    transform: scale(0.54);
+  }
+  .body.mobile-charts .say {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .body.mobile-charts .say::before {
+    left: -7px;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    transform: translateY(-50%) rotate(-45deg);
+  }
+  .body.mobile-info .main {
+    display: none;
+  }
+  .body.mobile-info .say {
+    margin: 12px 0;
+  }
+  .body.mobile-info .remark {
     margin-top: 12px;
+  }
+  .toolbar {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+  }
+  .tabs button {
+    min-height: 36px;
+    padding: 5px 4px;
+    font-size: 12.5px;
+    text-align: center;
   }
   .charts {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 }
 @keyframes fade {

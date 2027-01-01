@@ -13,6 +13,7 @@ const records = ref<PingRecord[]>([])
 const loading = ref(false)
 const loaded = ref(false)
 const err = ref('')
+const activeBeat = ref<{ lineId: number; idx: number; text: string } | null>(null)
 let timer = 0
 let requestId = 0
 
@@ -25,6 +26,7 @@ async function load(reset = false) {
     records.value = []
     tasks.value = []
     loaded.value = false
+    activeBeat.value = null
   }
   loading.value = true
   err.value = ''
@@ -67,6 +69,14 @@ function beatTitle(b: Beat) {
   return `${t(b.from)}–${t(b.to)} · 平均 ${ms(b.avg)} · 丢包 ${b.lost}/${b.total}`
 }
 
+function toggleBeat(lineId: number, idx: number, b: Beat) {
+  if (activeBeat.value?.lineId === lineId && activeBeat.value?.idx === idx) {
+    activeBeat.value = null
+    return
+  }
+  activeBeat.value = { lineId, idx, text: beatTitle(b) }
+}
+
 const typeLabel = (type: string) => (type ? type.toUpperCase() : '')
 </script>
 
@@ -102,8 +112,15 @@ const typeLabel = (type: string) => (type ? type.toUpperCase() : '')
               <span>丢包 <b :class="lossLevel(l.loss)">{{ lossText(l.loss) }}</b></span>
             </div>
             <div class="beats" role="img" :aria-label="`${l.name} 丢包时间线`">
-              <span v-for="(b, i) in l.beats" :key="i" :class="b.level" :title="beatTitle(b)" />
+              <span
+                v-for="(b, i) in l.beats"
+                :key="i"
+                :class="[b.level, { selected: activeBeat?.lineId === l.id && activeBeat?.idx === i }]"
+                :title="beatTitle(b)"
+                @click="toggleBeat(l.id, i, b)"
+              />
             </div>
+            <div v-if="activeBeat?.lineId === l.id" class="beat-detail">{{ activeBeat.text }}</div>
           </li>
         </ul>
         <div v-if="loaded && lines.length" class="ping-key" aria-hidden="true">
@@ -245,6 +262,23 @@ const typeLabel = (type: string) => (type ? type.toUpperCase() : '')
   border-radius: 3px;
   background: var(--track);
   border: 1.5px solid var(--ink);
+  cursor: pointer;
+}
+.beats span.selected {
+  transform: scaleY(1.18);
+  outline: 2px solid var(--ink);
+  z-index: 1;
+}
+.beat-detail {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: var(--text);
+  padding: 2px 6px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  font-family: Fredoka, 'Microsoft YaHei UI', sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 .beats span.ok,
 .ping-key i.ok {
@@ -316,12 +350,35 @@ const typeLabel = (type: string) => (type ? type.toUpperCase() : '')
 @media (max-width: 620px) {
   .ping {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ping-list,
+  .ping-empty {
+    padding: 10px;
+    border-radius: 16px;
   }
   .ping-row {
     grid-template-columns: minmax(0, 1fr);
+    padding: 7px 8px;
+    gap: 5px;
   }
   .ping-stats {
     flex-wrap: wrap;
+    gap: 3px 10px;
+    font-size: 11.5px;
+  }
+  .beats {
+    gap: 1.5px;
+    height: 18px;
+    padding: 2px;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    border-radius: 6px;
+  }
+  .beats span {
+    min-width: 0;
+    border: 0;
+    border-radius: 2px;
   }
 }
 </style>

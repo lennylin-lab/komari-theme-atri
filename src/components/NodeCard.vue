@@ -168,11 +168,17 @@ const bars = computed(() => {
     transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
     box-shadow 0.25s;
   outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.card:hover,
 .card:focus-visible {
   transform: translateY(-4px) rotate(-0.4deg);
   box-shadow: 0 10px 0 var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    transform: translateY(-4px) rotate(-0.4deg);
+    box-shadow: 0 10px 0 var(--ink);
+  }
 }
 .card:active {
   transform: translateY(2px);
@@ -323,11 +329,14 @@ const bars = computed(() => {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-width: 0;
   padding: 4px 10px;
   border: 2px solid var(--ink);
   border-radius: 12px;
   text-align: center;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .net .up {
   background: var(--up-bg);
@@ -501,6 +510,97 @@ const bars = computed(() => {
   }
   50% {
     transform: translateY(-4px);
+  }
+}
+@media (max-width: 560px) {
+  .card {
+    gap: 9px;
+    padding: 0 13px 12px;
+    border-width: 2.5px;
+    border-radius: 20px;
+    box-shadow: 0 5px 0 var(--ink);
+  }
+  .collar {
+    margin: 0 -13px;
+    padding: 10px 13px 14px;
+    gap: 7px;
+  }
+  .flag {
+    font-size: 20px;
+  }
+  .name {
+    font-size: 15.5px;
+  }
+  .badge {
+    padding: 2px 8px;
+    font-size: 11.5px;
+  }
+  .bow {
+    width: 34px;
+    bottom: -12px;
+  }
+  .meta {
+    margin-top: 6px;
+    gap: 5px;
+    font-size: 11.5px;
+  }
+  .bars {
+    gap: 7px;
+  }
+  .bar-head {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .bar-head b {
+    min-width: 3.6em;
+  }
+  .bar {
+    height: 12px;
+    border-width: 2px;
+  }
+  .net {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .net span {
+    gap: 4px;
+    padding: 5px 6px;
+    border-radius: 10px;
+  }
+  .ping {
+    gap: 2px 6px;
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+  .foot {
+    gap: 4px 10px;
+    font-size: 11.5px;
+  }
+  .turbo-atri {
+    width: 52px;
+    right: -6px;
+    bottom: 8px;
+  }
+  .turbo-tag {
+    right: -38px;
+    top: 62px;
+    font-size: 10.5px;
+  }
+  .sunk {
+    inset: auto 8px 8px 8px;
+    padding: 6px 10px;
+    gap: 8px;
+    border-radius: 14px;
+  }
+}
+@media (max-width: 360px) {
+  .net {
+    font-size: 12px;
+  }
+  .ping {
+    gap: 1px 5px;
+    padding: 4px 7px;
+    font-size: 11px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -45,14 +45,17 @@ const front = wave(2880, 12, 240, 28, 60)
 
 <style scoped>
 .shore {
+  --town-w: 638px;
+  --crab-max: 86%;
   position: relative;
   margin-top: -40px;
+  overflow-x: clip;
   pointer-events: none;
 }
 .town {
   height: 170px;
   background-repeat: repeat-x;
-  background-size: 638px 170px;
+  background-size: var(--town-w) 170px;
   background-position: 0 bottom;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
   mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
@@ -121,6 +124,7 @@ const front = wave(2880, 12, 240, 28, 60)
   position: relative;
   height: 64px;
   margin-top: -16px;
+  overflow-x: clip;
 }
 .wave {
   position: absolute;
@@ -192,7 +196,7 @@ const front = wave(2880, 12, 240, 28, 60)
 }
 @keyframes scroll {
   to {
-    background-position: -638px bottom;
+    background-position: calc(var(--town-w) * -1) bottom;
   }
 }
 @keyframes drift {
@@ -224,7 +228,7 @@ const front = wave(2880, 12, 240, 28, 60)
   }
   45%,
   55% {
-    left: 86%;
+    left: var(--crab-max);
   }
 }
 @keyframes scuttle {
@@ -246,6 +250,45 @@ const front = wave(2880, 12, 240, 28, 60)
   100% {
     transform: translate(10px, -40px) scale(1.1);
     opacity: 0;
+  }
+}
+@media (max-width: 560px) {
+  .shore {
+    --town-w: 420px;
+    --crab-max: calc(100% - 58px);
+    margin-top: -28px;
+  }
+  .town {
+    height: 112px;
+    background-size: var(--town-w) 112px;
+  }
+  .beach {
+    height: 24px;
+    margin-top: -6px;
+  }
+  .crab {
+    width: 46px;
+    bottom: 3px;
+  }
+  .walker {
+    bottom: 4px;
+    transform: scale(0.76);
+    transform-origin: left bottom;
+  }
+  .water {
+    height: 52px;
+    margin-top: -12px;
+  }
+  .wave {
+    height: 48px;
+  }
+  .swimmer {
+    bottom: 8px;
+    transform-origin: center bottom;
+  }
+  .swim-sprite {
+    transform: scale(0.76);
+    transform-origin: center bottom;
   }
 }
 @media (prefers-reduced-motion: reduce) {

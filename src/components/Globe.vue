@@ -92,7 +92,7 @@ function resize() {
   const el = wrap.value
   const cv = canvas.value
   if (!el || !cv) return
-  size = Math.max(240, Math.floor(el.clientWidth))
+  size = Math.max(220, Math.floor(el.clientWidth))
   dpr = Math.min(2.5, window.devicePixelRatio || 1)
   cv.width = Math.round(size * dpr)
   cv.height = Math.round(size * dpr)
@@ -342,13 +342,18 @@ function draw(now: number) {
   }
   screenPins = []
   const showLabels = vis.length <= 8
-  ctx.font = '600 12px Fredoka, "Microsoft YaHei UI", "PingFang SC", sans-serif'
+  const compact = size < 340
+  const pinScale = compact ? 0.88 : 1
+  const labelFont = compact
+    ? '600 11px Fredoka, "Microsoft YaHei UI", "PingFang SC", sans-serif'
+    : '600 12px Fredoka, "Microsoft YaHei UI", "PingFang SC", sans-serif'
+  ctx.font = labelFont
   for (const { p, x, y, a } of vis) {
     const anyOn = p.nodes.some((n) => n.online)
     const allOn = p.nodes.every((n) => n.online)
     const st = allOn ? '#35dc95' : anyOn ? '#ffbe3a' : '#9aa3b5'
     const isHover = hover.value?.p.key === p.key
-    const s = isHover ? 1.25 : 1
+    const s = (isHover ? 1.25 : 1) * pinScale
     const bob = reduced ? 0 : Math.sin(now / 420 + hash(p.key)) * 2
     ctx.globalAlpha = a
     if (anyOn) {
@@ -373,7 +378,7 @@ function draw(now: number) {
       const bx = x + 9 * s
       const by = y - bob - 28 * s
       ctx.beginPath()
-      ctx.arc(bx, by, 7.5, 0, TAU)
+      ctx.arc(bx, by, 7.5 * pinScale, 0, TAU)
       ctx.fillStyle = '#ffd84a'
       ctx.fill()
       ctx.lineWidth = 2
@@ -384,14 +389,19 @@ function draw(now: number) {
       ctx.textBaseline = 'middle'
       ctx.font = '700 10px Fredoka, sans-serif'
       ctx.fillText(String(p.nodes.length), bx, by + 0.5)
-      ctx.font = '600 12px Fredoka, "Microsoft YaHei UI", "PingFang SC", sans-serif'
+      ctx.font = labelFont
     }
     if (showLabels || isHover) {
       const text = p.label
       const tw = ctx.measureText(text).width
-      const lx = x + 14 * s
-      const ly = y - bob - 19 * s
-      roundRect(ctx, lx, ly - 10, tw + 14, 20, 10)
+      const boxW = tw + (compact ? 12 : 14)
+      const boxH = compact ? 18 : 20
+      const pad = 4
+      let lx = x + 14 * s
+      if (lx + boxW + pad > size) lx = x - 14 * s - boxW
+      lx = Math.max(pad, Math.min(size - boxW - pad, lx))
+      const ly = Math.max(boxH / 2 + pad, Math.min(size - boxH / 2 - pad, y - bob - 19 * s))
+      roundRect(ctx, lx, ly - boxH / 2, boxW, boxH, boxH / 2)
       ctx.fillStyle = c.label
       ctx.fill()
       ctx.lineWidth = 2
@@ -400,7 +410,7 @@ function draw(now: number) {
       ctx.fillStyle = c.labelText
       ctx.textAlign = 'left'
       ctx.textBaseline = 'middle'
-      ctx.fillText(text, lx + 7, ly + 0.5)
+      ctx.fillText(text, lx + (compact ? 6 : 7), ly + 0.5)
     }
     screenPins.push({ p, x, y: y - bob - 18 * s })
   }
@@ -438,9 +448,9 @@ function local(e: PointerEvent) {
   return { x: e.clientX - rect.left, y: e.clientY - rect.top }
 }
 
-function hitPin(x: number, y: number) {
+function hitPin(x: number, y: number, touch = false) {
   let best: { p: GlobePoint; x: number; y: number } | null = null
-  let bd = 20
+  let bd = touch ? 30 : 20
   for (const sp of screenPins) {
     const d = Math.hypot(sp.x - x, sp.y - y)
     if (d < bd) {
@@ -451,22 +461,30 @@ function hitPin(x: number, y: number) {
   return best
 }
 
+function hitCrab(x: number, y: number, touch = false) {
+  const rad = Math.max(touch ? 28 : 16, size * (touch ? 0.08 : 0.05))
+  return crabPos.front && Math.hypot(crabPos.x - x, crabPos.y - y) < rad
+}
+
 function onDown(e: PointerEvent) {
   dragging = true
   moved = false
   downX = lastX = e.clientX
   downY = lastY = e.clientY
   tweenTo = null
+  if (e.pointerType === 'touch') hover.value = null
   canvas.value?.setPointerCapture(e.pointerId)
 }
 
 function onMove(e: PointerEvent) {
+  const touch = e.pointerType === 'touch'
   if (dragging) {
     const dx = e.clientX - lastX
     const dy = e.clientY - lastY
     lastX = e.clientX
     lastY = e.clientY
-    if (Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) > 4) moved = true
+    const threshold = touch ? 10 : 4
+    if (Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) > threshold) moved = true
     if (!moved) return
     const k = 180 / (Math.PI * geom().r)
     rot[0] += dx * k
@@ -474,21 +492,24 @@ function onMove(e: PointerEvent) {
     hover.value = null
     return
   }
+  if (touch) return
   const { x, y } = local(e)
-  const hit = hitPin(x, y)
+  const hit = hitPin(x, y, false)
   hover.value = hit
-  const crabHit = crabPos.front && Math.hypot(crabPos.x - x, crabPos.y - y) < size * 0.05
+  const crabHit = hitCrab(x, y, false)
   canvas.value!.style.cursor = hit || crabHit ? 'pointer' : 'grab'
 }
 
 function onUp(e: PointerEvent) {
-  if (dragging && !moved) {
+  const touch = e.pointerType === 'touch'
+  if (dragging && !moved && e.type !== 'pointercancel') {
     const { x, y } = local(e)
-    const hit = hitPin(x, y)
+    const hit = hitPin(x, y, touch)
     if (hit) emit('select', hit.p)
-    else if (crabPos.front && Math.hypot(crabPos.x - x, crabPos.y - y) < size * 0.05) emit('crab')
+    else if (hitCrab(x, y, touch)) emit('crab')
   }
   dragging = false
+  if (touch) hover.value = null
   idleUntil = performance.now() + 2500
 }
 
@@ -543,7 +564,11 @@ onBeforeUnmount(() => {
       @pointercancel="onUp"
       @pointerleave="onLeave"
     />
-    <div v-if="hover" class="globe-tip" :style="{ left: `${hover.x}px`, top: `${hover.y}px` }">
+    <div
+      v-if="hover"
+      class="globe-tip"
+      :style="{ left: `clamp(80px, ${hover.x}px, calc(100% - 80px))`, top: `${hover.y}px` }"
+    >
       <div class="globe-tip-title"><Icon name="pin" size="18px" />{{ hover.p.label }}</div>
       <div v-for="n in hover.p.nodes" :key="n.uuid" class="globe-tip-row">
         <i :class="n.online ? 'on' : 'off'" />{{ n.name }}
@@ -572,6 +597,7 @@ onBeforeUnmount(() => {
   display: block;
   cursor: grab;
   touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
 }
 .globe-canvas:active {
   cursor: grabbing;

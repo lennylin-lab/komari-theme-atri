@@ -158,9 +158,11 @@ onBeforeUnmount(() => {
     pop 0.45s cubic-bezier(0.34, 1.7, 0.64, 1),
     sob 1.4s ease-in-out 0.45s infinite;
 }
-.atri-mascot:hover .mascot-img {
-  filter: drop-shadow(0 0 0 #fff) drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff)
-    drop-shadow(0 -3px 0 #fff) brightness(1.05);
+@media (hover: hover) and (pointer: fine) {
+  .atri-mascot:hover .mascot-img {
+    filter: drop-shadow(0 0 0 #fff) drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff)
+      drop-shadow(0 -3px 0 #fff) brightness(1.05);
+  }
 }
 .mascot-shadow {
   position: absolute;
@@ -361,6 +363,49 @@ onBeforeUnmount(() => {
   }
   50% {
     transform: translateY(3px);
+  }
+}
+@media (max-width: 560px) {
+  .atri-mascot {
+    width: min(176px, 48%);
+    margin: 0 4px -20px 0;
+  }
+  .vn-box {
+    min-height: 92px;
+    padding: 22px 16px 14px;
+    border-width: 2.5px;
+    border-radius: 18px;
+    box-shadow:
+      inset 0 0 0 2.5px var(--vn-inner),
+      0 5px 0 var(--ink);
+  }
+  .vn-name {
+    top: -15px;
+    left: 12px;
+    padding: 2px 12px 3px;
+    font-size: 13.5px;
+    border-width: 2.5px;
+    border-radius: 10px;
+  }
+  .vn-name small {
+    font-size: 10px;
+  }
+  .vn-text {
+    font-size: 14.5px;
+    line-height: 1.65;
+    min-height: 3.3em;
+  }
+}
+@media (max-width: 360px) {
+  .atri-mascot {
+    width: min(148px, 44%);
+    margin: 0 2px -18px 0;
+  }
+  .vn-box {
+    padding: 20px 13px 12px;
+  }
+  .vn-text {
+    font-size: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
